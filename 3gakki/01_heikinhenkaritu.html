@@ -60,7 +60,7 @@ canvas{background:#fff;border-color:#ccd7e5}
 #result summary::-webkit-details-marker{display:none}
 #result #hist{margin-top:10px}
 #result #retry{margin-top:6px}
-/* スマホ縦画面で結果画面を1画面に収める */#result .result{padding:8px}#result .result h2{font-size:clamp(1rem,3.4vw,1.32rem);margin:0 0 4px}#result .score{font-size:clamp(1.5rem,7vw,2.1rem);line-height:1.1;margin:0}#result #rg{grid-template-columns:1fr 1fr;gap:5px;margin-top:7px}#result #rg>div{padding:5px 7px;border:1px solid #dbeafe;border-radius:8px;background:#f8fbff;font-size:clamp(.8rem,2.7vw,.96rem);font-weight:900;line-height:1.2;overflow-wrap:anywhere}#result #rg b{color:#475569;font-size:clamp(.66rem,2.3vw,.78rem);font-weight:700}#result #msg{margin-top:8px;padding:8px;font-weight:900;text-align:center}#result .result>p{margin:5px 0 0;font-size:.9rem;color:#64748b}@media(max-width:650px){#result.box{margin:8px;padding:7px}}.why{color:#92400e;font-weight:700}.feedbackArea h3{margin:.2em 0 .4em}</style></head><body>
+/* スマホ縦画面で結果画面を1画面に収める */#result .result{padding:8px}#result .result h2{font-size:clamp(1rem,3.4vw,1.32rem);margin:0 0 4px}#result .score{font-size:clamp(1.5rem,7vw,2.1rem);line-height:1.1;margin:0}#result #rg{grid-template-columns:1fr 1fr;gap:5px;margin-top:7px}#result #rg>div{padding:5px 7px;border:1px solid #dbeafe;border-radius:8px;background:#f8fbff;font-size:clamp(.8rem,2.7vw,.96rem);font-weight:900;line-height:1.2;overflow-wrap:anywhere}#result #rg b{color:#475569;font-size:clamp(.66rem,2.3vw,.78rem);font-weight:700}#result #msg{margin-top:8px;padding:8px;font-weight:900;text-align:center}#result .result>p{margin:5px 0 0;font-size:.9rem;color:#64748b}@media(max-width:650px){#result.box{margin:8px;padding:7px}}.why{color:#92400e;font-weight:700}.gfig{max-width:340px;margin:8px auto}.gcap{margin:4px 0 0;text-align:center;font-weight:800;font-style:normal;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Yu Gothic",Meiryo,sans-serif;font-size:1rem;line-height:1.5}.gfig svg{display:block;width:100%;height:auto;background:#fff;border:1px solid #d4dce8;border-radius:8px}.feedbackArea h3{margin:.2em 0 .4em}</style></head><body>
 <header><div><h1>数学II　平均変化率と微分係数</h1><p>Active Recall + 確認小テスト</p></div></header><main>
 <section id="intro" class="box"><h2>開始前の入力</h2><div class="grid"><div><label for="name">氏名</label><input id="name" placeholder="例：千葉 太郎" autocomplete="name"></div><div><label for="cls">クラス</label><select id="cls"><option value="">選択してください</option><option>MA</option><option>MB</option><option>I</option><option>E</option><option>C</option></select></div><div><label for="no">番号</label><input id="no" inputmode="numeric" placeholder="例：12"></div></div><button id="start" class="btn pri">開始する</button></section>
 <section id="recall" class="box hide"><div class="top"><span id="rcount"></span><span>平均変化率と微分係数</span></div><div class="bar"><div id="rbar"></div></div><h2>Active Recall</h2><p>問いを見て、頭の中で答えてから「答えを見る」を押してください。</p><div id="rq" class="math"></div><div id="ra" class="answer math hide"></div><div class="row"><button id="showA" class="btn pri">答えを見る</button><button id="nextR" class="btn sec">次へ</button></div></section>
@@ -87,14 +87,26 @@ function rT(r){return dT(r)}
 function bw(s){return /^-./.test(s)?P(s):s}
 function tmpl(t,v,x){if(t==='B'){let s=x.tpl;v.forEach((e,i)=>{s=s.split('#'+i).join(e)});return s}return v[0]}
 function valTeX(t,arr,x){return tmpl(t,arr.map(r=>{const s=rT(r);return t==='B'?bw(s):s}),x)}
+// ---- グラフの図（インラインの SVG）。o={f, x:[左,右], y:[下,上], pts:[[x,y,名前,dx,dy]], lines:[[x1,y1,x2,y2,色,太さ,点線]], labels:[[x,y,文字,色]]} ----
+function gfig(o){const W=320,H=250,m=16,X=x=>m+(x-o.x[0])/(o.x[1]-o.x[0])*(W-2*m),Y=y=>H-m-(y-o.y[0])/(o.y[1]-o.y[0])*(H-2*m),F=v=>v.toFixed(1),INK='#172033';
+ let g=`<defs><clipPath id="c${gfig.n=(gfig.n||0)+1}"><rect x="${m}" y="${m}" width="${W-2*m}" height="${H-2*m}"/></clipPath></defs>`;
+ if(o.y[0]<0&&o.y[1]>0)g+=`<line x1="4" y1="${F(Y(0))}" x2="${W-4}" y2="${F(Y(0))}" stroke="${INK}" stroke-width="1.4"/><path d="M${W-4},${F(Y(0))} l-8,-4 v8 z" fill="${INK}"/><text x="${W-12}" y="${F(Y(0)+16)}" font-family="Times New Roman,serif" font-style="italic" font-size="15">x</text>`;
+ if(o.x[0]<0&&o.x[1]>0)g+=`<line x1="${F(X(0))}" y1="${H-4}" x2="${F(X(0))}" y2="4" stroke="${INK}" stroke-width="1.4"/><path d="M${F(X(0))},4 l-4,8 h8 z" fill="${INK}"/><text x="${F(X(0)+6)}" y="14" font-family="Times New Roman,serif" font-style="italic" font-size="15">y</text><text x="${F(X(0)-13)}" y="${F(Y(0)+15)}" font-family="Times New Roman,serif" font-size="14">O</text>`;
+ let d='',pen=false;for(let i=0;i<=160;i++){const x=o.x[0]+(o.x[1]-o.x[0])*i/160,y=o.f(x);if(y<o.y[0]-1||y>o.y[1]+1){pen=false;continue}d+=(pen?'L':'M')+F(X(x))+','+F(Y(y));pen=true}
+ g+=`<g clip-path="url(#c${gfig.n})"><path d="${d}" fill="none" stroke="${INK}" stroke-width="2.4"/>`;
+ (o.lines||[]).forEach(l=>{g+=`<line x1="${F(X(l[0]))}" y1="${F(Y(l[1]))}" x2="${F(X(l[2]))}" y2="${F(Y(l[3]))}" stroke="${l[4]||INK}" stroke-width="${l[5]||2}"${l[6]?' stroke-dasharray="6 5"':''}/>`});g+='</g>';
+ (o.pts||[]).forEach(p=>{g+=`<circle cx="${F(X(p[0]))}" cy="${F(Y(p[1]))}" r="4" fill="${INK}"/>`+(p[2]?`<text x="${F(X(p[0])+(p[3]||8))}" y="${F(Y(p[1])+(p[4]||-8))}" font-family="Times New Roman,serif" font-size="15">${String(p[2]).replace(/-/g,'−')}</text>`:'')});
+ const cap=(o.labels||[]).map(l=>`<span style="color:${l[3]||INK}">${l[2].replace(/-/g,'−')}</span>`).join('　');
+ return `<div class="gfig"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="グラフ">${g}</svg>${cap?`<p class="gcap">${cap}</p>`:''}</div>`}
+const sq=x=>x*x,RED='#c2410c',BLUE='#1d4ed8';
 const AR=[
-['関数 $y=f(x)$ で，$x$ が $a$ から $b$ まで変化するときの平均変化率は，グラフ上で何を表しますか。','グラフ上の2点 $\\mathrm{A}(a,\\ f(a)),\\ \\mathrm{B}(b,\\ f(b))$ を通る<b>直線 AB の傾き</b>を表します。'],
+['関数 $y=f(x)$ で，$x$ が $a$ から $b$ まで変化するときの平均変化率は，グラフ上で何を表しますか。'+gfig({f:sq,x:[-0.8,2.8],y:[-0.8,6.5],pts:[[1,1,'A',8,14],[2,4,'B',-18,-6]]}),'グラフ上の2点 $\\mathrm{A}(a,\\ f(a)),\\ \\mathrm{B}(b,\\ f(b))$ を通る<b>直線 AB の傾き</b>を表します。'+gfig({f:sq,x:[-0.8,2.8],y:[-0.8,6.5],pts:[[1,1,'A',8,14],[2,4,'B',-18,-6]],lines:[[-0.5,-3.5,2.8,6.4,BLUE,2.4]],labels:[[1.75,1.6,'傾き＝平均変化率',BLUE]]})],
 ['平均変化率は，どのように計算しますか。','$\\dfrac{y\\text{ の変化量}}{x\\text{ の変化量}}=\\dfrac{f(b)-f(a)}{b-a}$ で計算します。'],
 ['関数 $f(x)=x^2$ で，$x$ が 1 から 2 まで変化するときの平均変化率を求めなさい。','$\\dfrac{f(2)-f(1)}{2-1}=\\dfrac{4-1}{1}=3$'],
-['2点 A, B を通る直線で，B を A に限りなく近づけると，直線 AB はどうなりますか。','点 A における<b>接線</b>に限りなく近づきます。'],
-['微分係数 $f\'(a)$ は，グラフ上で何を表しますか。','グラフ上の点 $\\mathrm{A}(a,\\ f(a))$ における<b>接線の傾き</b>を表します。'],
+['2点 A, B を通る直線で，B を A に限りなく近づけると，直線 AB はどうなりますか。'+gfig({f:sq,x:[-0.8,2.8],y:[-0.8,6.5],pts:[[1,1,'A',8,14],[2,4,'B',-18,-6]],lines:[[-0.5,-3.5,2.8,6.4,BLUE,2]]}),'点 A における<b>接線</b>に限りなく近づきます（点線は B を A に近づけたときの直線，赤い線が接線）。'+gfig({f:sq,x:[-0.8,2.8],y:[-0.8,6.5],pts:[[1,1,'A',8,14]],lines:[[-0.5,-3.5,2.8,6.4,BLUE,1.6,1],[-0.5,-2.75,2.8,5.5,BLUE,1.6,1],[-0.5,-2.3,2.8,4.96,BLUE,1.6,1],[-0.5,-2,2.8,4.6,RED,2.8]]})],
+['微分係数 $f\'(a)$ は，グラフ上で何を表しますか。'+gfig({f:sq,x:[-0.8,2.8],y:[-0.8,6.5],pts:[[1,1,'A',8,14]]}),'グラフ上の点 $\\mathrm{A}(a,\\ f(a))$ における<b>接線の傾き</b>を表します。'+gfig({f:sq,x:[-0.8,2.8],y:[-0.8,6.5],pts:[[1,1,'A',8,14]],lines:[[-0.5,-2,2.8,4.6,RED,2.8]],labels:[[1.75,1.5,'傾き＝f′(a)',RED]]})],
 ['極限値 $\\displaystyle\\lim_{h\\to0}(3+3h+h^2)$ を求めなさい。','$h$ を限りなく 0 に近づけると，$3+3h+h^2$ は 3 に限りなく近づくので，<b>3</b> です。'],
-['関数 $f(x)=x^2$ のグラフ上の点 $(1,\\ 1)$ における接線の傾きを求めなさい。','$f\'(1)=\\displaystyle\\lim_{h\\to0}\\dfrac{(1+h)^2-1^2}{h}=\\lim_{h\\to0}(2+h)=2$ なので，<b>2</b> です。'],
+['関数 $f(x)=x^2$ のグラフ上の点 $(1,\\ 1)$ における接線の傾きを求めなさい。','$f\'(1)=\\displaystyle\\lim_{h\\to0}\\dfrac{(1+h)^2-1^2}{h}=\\lim_{h\\to0}(2+h)=2$ なので，<b>2</b> です。'+gfig({f:sq,x:[-0.8,2.8],y:[-0.8,6.5],pts:[[1,1,'(1, 1)',8,14]],lines:[[-0.5,-2,2.8,4.6,RED,2.8]],labels:[[1.8,1.6,'傾き 2',RED]]})],
 ['（参考）微分係数 $f\'(a)$ の定義の式を書きなさい。','$f\'(a)=\\displaystyle\\lim_{h\\to0}\\dfrac{f(a+h)-f(a)}{h}$']
 ];
 const pm=n=>n<0?`(${n})`:String(n);
@@ -108,9 +120,13 @@ function mk(s){const{c:c1,a,b}=s.q1,fa=a*a+c1,fb=b*b+c1,r1=(fb-fa)/(b-a);
  const f1=`f(x)=x^2+${c1}`,f2=`f(x)=x^2+${c2}`,py=poly(A,B);
  const avg=`\\dfrac{f(${b})-f(${a})}{${b}-${pm(a)}}`,dq2=`\\lim_{h\\to0}\\dfrac{f(${p}+h)-f(${p})}{h}`,dq3=`\\lim_{h\\to0}\\dfrac{f(${x0}+h)-f(${x0})}{h}`;
  const e2T=`h^2${sg(k1)}h${sg(k0)}`,d3T=`${e2===1?'':e2}h^2${sgc(e1)}h`;
+ // 解説のグラフ：第1問は2点を通る直線（傾き＝平均変化率）、第3問は接線
+ const g1x=[Math.min(a,0)-0.9,b+0.9],f1f=x=>x*x+c1,g1=gfig({f:f1f,x:g1x,y:[-1.5,Math.max(fb,fa)+2.5],pts:[[a,fa,`(${a}, ${fa})`,8,16],[b,fb,`(${b}, ${fb})`,-62,-6]],lines:[[g1x[0],fa+r1*(g1x[0]-a),g1x[1],fa+r1*(g1x[1]-a),BLUE,2.4]],labels:[[g1x[1]-0.15,-1.5+0.08*(Math.max(fb,fa)+4),`直線の傾き＝${r1}`,BLUE,1]]});
+ const f3f=x=>A*x*x+B*x,g3x=[Math.min(x0-2,-0.8),Math.max(x0+2,0.8)],ys=[...Array(41)].map((_,i)=>f3f(g3x[0]+(g3x[1]-g3x[0])*i/40)),g3y=[Math.min(-1.5,...ys.filter(v=>v<30))-0.5,Math.min(Math.max(...ys),y0+8)+1];
+ const g3=gfig({f:f3f,x:g3x,y:g3y,pts:[[x0,y0]],lines:[[g3x[0],y0+e1*(g3x[0]-x0),g3x[1],y0+e1*(g3x[1]-x0),RED,2.6]],labels:[[g3x[1]-0.15,g3y[0]+0.08*(g3y[1]-g3y[0]),`接線の傾き＝${e1}`,RED,1]]});
  return[
  {t:'V',label:'第1問',lead:`関数 $${f1}$ において，$x$ が $${a}$ から $${b}$ まで変化するときの関数 $f(x)$ の平均変化率を求めよ。`,html:f1,pre:`${avg}=`,a:[rv(r1)],pt:3,
-  ex:`$${avg}=\\dfrac{(${b}^2+${c1})-(${pm(a)}^2+${c1})}{${b-a}}=\\dfrac{${fb}-${fa}}{${b-a}}=${r1}$<br>（平均変化率は，グラフ上の2点 $(${a},\\ ${fa}),\\ (${b},\\ ${fb})$ を通る直線の傾きです。）`,
+  ex:`$${avg}=\\dfrac{(${b}^2+${c1})-(${pm(a)}^2+${c1})}{${b-a}}=\\dfrac{${fb}-${fa}}{${b-a}}=${r1}$<br>（平均変化率は，グラフ上の2点 $(${a},\\ ${fa}),\\ (${b},\\ ${fb})$ を通る直線の傾きです。）`+g1,
   why:us=>{const u=us[0];if(fb-fa!==r1&&eqv1(u,fb-fa))return `$f(${b})-f(${a})=${fb-fa}$ を，$x$ の変化量 $${b}-${pm(a)}=${b-a}$ で割りましょう。`;if(eqv1(u,-r1))return '引く順番を確かめましょう。$\\dfrac{f(b)-f(a)}{b-a}$ です。';return '平均変化率は $\\dfrac{f(b)-f(a)}{b-a}$ で求めます。'}},
  {t:'B',label:'第2問 (1)',lead:`関数 $${f2}$ の $x=${p}$ における微分係数を，定義にしたがって求める。<br>$f(${p}+h)$ を展開した式の □ に入る整数を答えよ。`,html:`f'(${p})=${dq2}`,pre:`f(${p}+h)=(${p}+h)^2+${c2}=`,tpl:'h^2+#0h+#1',slots:['h の係数','定数項'],a:[rv(k1),rv(k0)],pt:1,
   ex:`$(${p}+h)^2=${p*p}${sg(2*p)}h+h^2$ であるから<br>$f(${p}+h)=${p*p}${sg(2*p)}h+h^2+${c2}=${e2T}$`,
@@ -122,7 +138,7 @@ function mk(s){const{c:c1,a,b}=s.q1,fa=a*a+c1,fb=b*b+c1,r1=(fb-fa)/(b-a);
   ex:`$f(${x0})=${y0}$ であるから<br>$f(${x0}+h)-f(${x0})=\\{${A===1?'':A}(${x0}+h)^2${sgc(B)}(${x0}+h)\\}-${pm(y0)}$<br>$=${d3T}$`,
   why:`$f(${x0}+h)=${A===1?'':A}(${x0}+h)^2${sgc(B)}(${x0}+h)$ を展開して，$f(${x0})=${y0}$ を引きましょう。`},
  {t:'V',label:'第3問 (2)',lead:`関数 $y=${py}$ のグラフ上の点 $(${x0},\\ ${y0})$ における接線の傾きを求めよ。<br>（前の問題より　$f(${x0}+h)-f(${x0})=${d3T}$）`,html:`f'(${x0})=${dq3}`,pre:'',preH:'接線の傾きは ',a:[rv(e1)],pt:3,
-  ex:`求める接線の傾きは，関数 $f(x)=${py}$ の $x=${x0}$ における微分係数 $f'(${x0})$ である。<br>$f'(${x0})=${dq3}$<br>$=\\displaystyle\\lim_{h\\to0}\\dfrac{${d3T}}{h}$<br>$=\\displaystyle\\lim_{h\\to0}(${e1}${sgc(e2)}h)=${e1}$<br>よって，点 $(${x0},\\ ${y0})$ における接線の傾きは　${e1}`,
+  ex:`求める接線の傾きは，関数 $f(x)=${py}$ の $x=${x0}$ における微分係数 $f'(${x0})$ である。<br>$f'(${x0})=${dq3}$<br>$=\\displaystyle\\lim_{h\\to0}\\dfrac{${d3T}}{h}$<br>$=\\displaystyle\\lim_{h\\to0}(${e1}${sgc(e2)}h)=${e1}$<br>よって，点 $(${x0},\\ ${y0})$ における接線の傾きは　${e1}`+g3,
   why:us=>{const u=us[0];if(eqv1(u,e2)&&e2!==e1)return '$h$ で割ってから $h$ を 0 に近づけると，$h$ の項は 0 になります。残るのは $h$ の係数です。';if(eqv1(u,-e1))return '符号を確かめましょう。';if(eqv1(u,y0)&&y0!==e1)return '点の $y$ 座標ではなく，接線の傾き $f\'('+x0+')$ を答えます。';return `$\\dfrac{f(${x0}+h)-f(${x0})}{h}=${e1}${sgc(e2)}h$ で，$h$ を限りなく 0 に近づけます。`}}]}
 const S=[
 {id:'A',q:mk({q1:{c:5,a:1,b:3},q2:{c:3,p:-2},q3:{a:2,b:-1,x0:1}})},
