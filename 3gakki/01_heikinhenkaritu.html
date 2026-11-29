@@ -189,35 +189,61 @@ $('#feedback').className='feedbackArea feed '+(ok?'ok':'ng');$('#feedback').inne
 function results(){show('result');requestAnimationFrame(()=>scrollTo({top:$('#result').offsetTop-10,behavior:'smooth'}));let rate=Math.round(score/10*100),gr=rate>=80?'S':rate>=60?'A':rate>=30?'B':'C',id=`M2-3-01-AVGRATE-${S[si].id}`,dt=new Date().toLocaleString('ja-JP'),code=`E3-01-${(score+1)*137+attempt*29+si*17}`;$('#big').textContent=`${score} / 10点`;$('#rg').innerHTML=`<div><b>氏名</b><br>${esc($('#name').value)}</div><div><b>クラス・番号</b><br>${esc($('#cls').value)}・${esc($('#no').value)}番</div><div><b>正答率</b><br>${rate}%</div><div><b>評価</b><br>${gr}</div><div><b>挑戦回数</b><br>${attempt}回</div><div><b>完了日時</b><br>${dt}</div><div><b>セットID</b><br>${id}</div><div><b>確認コード</b><br>${code}</div>`;$('#msg').textContent=gr==='S'?'S評価です。この単元の授業プリントは提出免除の対象です。':'S評価は得点率80％以上です。もう一度挑戦できます。';$('#hist').innerHTML=h.map(r=>`<div class="historyItem"><b>${r.x.label} ${r.ok?'○':'×'}（${r.ok?r.x.pt:0} / ${r.x.pt}点）</b><br><span class="math">${M(r.x.html)}</span><br>あなたの答え：${wrapA(r.x,r.x.pre+uTeX(r.x.t,r.us,r.x))}<br>正しい答え：${wrapA(r.x,r.x.pre+valTeX(r.x.t,r.x.a,r.x))}</div>`).join('');$('#historyDetails').open=false}
 function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}$('#retry').onclick=()=>{attempt++;show('ready')};
 
-// ---- 手書きメモ（数学I 01 と同じ作り。26_jouyoutaisuu2.html の画面の部品名に合わせたもの） ----
+// ---- 手書きメモ（26_jouyoutaisuu2.html の画面の部品名に合わせたもの。2026-11-29 見直し：入力を受けつけない状態を残さない） ----
 // ・指やペンごとに別の線として受けつける（画面の端に親指がふれていても、書く指・ペンは書ける）
-// ・ペンでふれたら、動いていない指の点（手のひら・親指）は消す
+// ・ペンでふれたら、動いていない指の点（手のひら・親指）は消す。指を無視し続ける状態は作らない
 // ・点が大きく飛んだときは、そこで線を区切って続ける（それ以降を捨てない）
-// ・画面の大きさが本当に変わったときだけキャンバスを作り直す（iPad のスクロールで消えない）
-const cv=$('#memo'),cx=cv.getContext('2d');
-let strokes=[],live=new Map(),col='#172033',wid=3,resizeTimer=null,cssW=0,cssH=0;
-function memoOpen(){return !$('#memoWrap').classList.contains('hide')}
-function canvasCssSize(){const r=cv.getBoundingClientRect();return{w:Math.max(1,r.width),h:Math.max(1,r.height)}}
-function sizeMemo(force){if(!memoOpen())return;const {w,h}=canvasCssSize();if(!force&&Math.abs(w-cssW)<1&&Math.abs(h-cssH)<1)return;cssW=w;cssH=h;const d=Math.min(devicePixelRatio||1,2);cv.width=Math.round(w*d);cv.height=Math.round(h*d);cx.setTransform(d,0,0,d,0,0);redrawMemo()}
-function memoPos(e){const r=cv.getBoundingClientRect();return{x:e.clientX-r.left,y:e.clientY-r.top}}
+// ・書き始めるたびにキャンバスの大きさと描画の状態を測り直す（古い大きさで「欄の外」と判定して捨てない。描画の状態がリセットされていたら直す）
+// ・見えていない間（大きさ 0）は大きさを記録しない
+// ・pointerup・pointercancel・lostpointercapture・pointerleave（キャプチャなし）・ページ全体の pointerup／pointercancel で、書いている途中の記録を必ず消す
+// ・同じ ID の pointerdown が来たら、古い記録を捨てて受けつける
+// ・メモを開く・閉じる、問題が変わる、画面の回転、アプリの切り替え（visibilitychange・pagehide）、描画の状態の消失（contextlost）で、書いている途中の記録を消して測り直す
+const memoCanvas=document.getElementById('memo'),memoCtx=memoCanvas.getContext('2d');
+let strokes=[],live=new Map(),penColor='#172033',penWidth=3,resizeTimer=null,cssW=0,cssH=0,memoDpr=1;
+memoCanvas.style.touchAction='none';
+function memoOpen(){return !document.getElementById('memoWrap').classList.contains('hide')}
+function memoRect(){return memoCanvas.getBoundingClientRect()}
+function ctxOk(){try{if(typeof memoCtx.isContextLost==='function'&&memoCtx.isContextLost())return false;const t=memoCtx.getTransform();return Math.abs(t.a-memoDpr)<1e-6&&Math.abs(t.d-memoDpr)<1e-6}catch(_){return true}}
+function applySize(w,h){cssW=w;cssH=h;memoDpr=Math.min(devicePixelRatio||1,2);memoCanvas.width=Math.round(w*memoDpr);memoCanvas.height=Math.round(h*memoDpr);memoCtx.setTransform(memoDpr,0,0,memoDpr,0,0);redrawMemo()}
+// 見えていない（大きさ 0）ときは測らない。force なら同じ大きさでも作り直す
+function sizeMemo(force){if(!memoOpen())return;const r=memoRect();if(r.width<2||r.height<2)return;if(!force&&Math.abs(r.width-cssW)<1&&Math.abs(r.height-cssH)<1&&ctxOk())return;applySize(r.width,r.height)}
 function inside(p){return Number.isFinite(p.x)&&Number.isFinite(p.y)&&p.x>=-4&&p.y>=-4&&p.x<=cssW+4&&p.y<=cssH+4}
-function seg(a,b,c,w){cx.strokeStyle=c;cx.lineWidth=w;cx.lineCap='round';cx.lineJoin='round';cx.beginPath();cx.moveTo(a.x,a.y);cx.lineTo(b.x+(a.x===b.x&&a.y===b.y?.01:0),b.y);cx.stroke()}
-function redrawMemo(){const {w,h}=canvasCssSize();cx.clearRect(0,0,w,h);cx.fillStyle='#fff';cx.fillRect(0,0,w,h);strokes.forEach(s=>{if(!s.p.length)return;seg(s.p[0],s.p[0],s.c,s.w);for(let i=1;i<s.p.length;i++){if(!s.p[i].br)seg(s.p[i-1],s.p[i],s.c,s.w)}})}
-function resetMemo(){strokes=[];live.clear();setTimeout(()=>sizeMemo(true),60)}
-function startStroke(e){if(!memoOpen())return;e.preventDefault();if(!cssW)sizeMemo(true);const p=memoPos(e);if(!inside(p))return;
- if(e.pointerType==='pen'){for(const[id,s]of[...live])if(s.type==='touch'&&s.p.length<3){strokes.splice(strokes.indexOf(s),1);live.delete(id);redrawMemo()}}
- try{cv.setPointerCapture(e.pointerId)}catch(_){}const s={c:col,w:wid,p:[p],type:e.pointerType};strokes.push(s);live.set(e.pointerId,s);seg(p,p,s.c,s.w)}
+function seg(a,b,c,w){memoCtx.strokeStyle=c;memoCtx.lineWidth=w;memoCtx.lineCap='round';memoCtx.lineJoin='round';memoCtx.beginPath();memoCtx.moveTo(a.x,a.y);memoCtx.lineTo(b.x+(a.x===b.x&&a.y===b.y?.01:0),b.y);memoCtx.stroke()}
+function redrawMemo(){memoCtx.save();memoCtx.setTransform(1,0,0,1,0,0);memoCtx.clearRect(0,0,memoCanvas.width,memoCanvas.height);memoCtx.fillStyle='#fff';memoCtx.fillRect(0,0,memoCanvas.width,memoCanvas.height);memoCtx.restore();strokes.forEach(s=>{if(!s.p.length)return;seg(s.p[0],s.p[0],s.c,s.w);for(let i=1;i<s.p.length;i++){if(!s.p[i].br)seg(s.p[i-1],s.p[i],s.c,s.w)}})}
+// 書いている途中の記録を1つ消す（キャプチャも解放する）
+function finishStroke(id){if(!live.has(id))return;live.delete(id);try{if(memoCanvas.hasPointerCapture(id))memoCanvas.releasePointerCapture(id)}catch(_){}}
+// 書いている途中の記録をすべて消す
+function endAllStrokes(){[...live.keys()].forEach(finishStroke);live.clear()}
+function remeasureSoon(){endAllStrokes();requestAnimationFrame(()=>sizeMemo(true));setTimeout(()=>sizeMemo(true),60);setTimeout(()=>sizeMemo(false),300)}
+function resetMemo(){strokes=[];remeasureSoon()}
+function startStroke(e){if(!memoOpen())return;e.preventDefault();const r=memoRect();if(r.width<2||r.height<2)return;
+ if(Math.abs(r.width-cssW)>=1||Math.abs(r.height-cssH)>=1||!ctxOk())applySize(r.width,r.height);
+ const p={x:e.clientX-r.left,y:e.clientY-r.top};if(!Number.isFinite(p.x)||!Number.isFinite(p.y))return;
+ finishStroke(e.pointerId);
+ if(e.pointerType==='pen'){for(const[id,s]of[...live])if(s.type==='touch'&&s.p.length<3){const k=strokes.indexOf(s);if(k>=0)strokes.splice(k,1);finishStroke(id);redrawMemo()}}
+ try{memoCanvas.setPointerCapture(e.pointerId)}catch(_){}const s={c:penColor,w:penWidth,p:[p],type:e.pointerType};strokes.push(s);live.set(e.pointerId,s);seg(p,p,s.c,s.w)}
 function moveStroke(e){const s=live.get(e.pointerId);if(!s)return;e.preventDefault();let evs=[e];try{if(typeof e.getCoalescedEvents==='function'){const c=e.getCoalescedEvents();if(c&&c.length)evs=c}}catch(_){}
- let pts=evs.map(memoPos).filter(inside);if(!pts.length){const q=memoPos(e);if(inside(q))pts=[q]}
+ const r=memoRect(),pos=v=>({x:v.clientX-r.left,y:v.clientY-r.top});let pts=evs.map(pos).filter(inside);if(!pts.length){const q=pos(e);if(inside(q))pts=[q]}
  for(const p of pts){const last=s.p[s.p.length-1];if(Math.hypot(p.x-last.x,p.y-last.y)>150){p.br=1;s.p.push(p);continue}seg(last,p,s.c,s.w);s.p.push(p)}}
-function endStroke(e){if(!live.has(e.pointerId))return;live.delete(e.pointerId);try{if(cv.hasPointerCapture(e.pointerId))cv.releasePointerCapture(e.pointerId)}catch(_){}}
-cv.addEventListener('pointerdown',startStroke,{passive:false});cv.addEventListener('pointermove',moveStroke,{passive:false});cv.addEventListener('pointerup',endStroke,{passive:false});cv.addEventListener('pointercancel',endStroke,{passive:false});cv.addEventListener('lostpointercapture',endStroke);cv.addEventListener('contextmenu',e=>e.preventDefault());
+function endStroke(e){finishStroke(e.pointerId)}
+memoCanvas.addEventListener('pointerdown',startStroke,{passive:false});memoCanvas.addEventListener('pointermove',moveStroke,{passive:false});
+['pointerup','pointercancel','lostpointercapture'].forEach(t=>memoCanvas.addEventListener(t,endStroke));
+// キャプチャできなかった指・ペンが欄の外へ出たときも、記録を消す
+memoCanvas.addEventListener('pointerleave',e=>{let cap=false;try{cap=memoCanvas.hasPointerCapture(e.pointerId)}catch(_){}if(!cap)finishStroke(e.pointerId)});
+// 欄の外で離した・打ち切られたときも、記録を消す
+['pointerup','pointercancel'].forEach(t=>addEventListener(t,endStroke,true));
+memoCanvas.addEventListener('contextmenu',e=>e.preventDefault());
 // iPad で、メモ欄の上の指の動きでページがスクロールしないようにする
-['touchstart','touchmove'].forEach(t=>cv.addEventListener(t,e=>{if(memoOpen())e.preventDefault()},{passive:false}));
-document.querySelector('.memoTools').onclick=e=>{if(e.target.dataset.c){col=e.target.dataset.c;wid=+e.target.dataset.w}};$('#undo').onclick=()=>{strokes.pop();redrawMemo()};$('#mclear').onclick=()=>{strokes=[];live.clear();redrawMemo()};
-$('#mt').onclick=()=>{const open=$('#memoWrap').classList.contains('hide');$('#memoWrap').classList.toggle('hide',!open);$('#mt').textContent=open?'✏️ メモを閉じる':'✏️ メモを開く';if(open)setTimeout(()=>sizeMemo(true),60)};
-addEventListener('resize',()=>{clearTimeout(resizeTimer);resizeTimer=setTimeout(()=>sizeMemo(false),150)},{passive:true});addEventListener('orientationchange',()=>{clearTimeout(resizeTimer);resizeTimer=setTimeout(()=>sizeMemo(true),300)});
-if('ResizeObserver' in window)new ResizeObserver(()=>{clearTimeout(resizeTimer);resizeTimer=setTimeout(()=>sizeMemo(false),150)}).observe(cv);
+['touchstart','touchmove'].forEach(t=>memoCanvas.addEventListener(t,e=>{if(memoOpen())e.preventDefault()},{passive:false}));
+// 描画の状態が消えた・戻ったとき（Android でアプリを切り替えたときなど）
+memoCanvas.addEventListener('contextlost',e=>{e.preventDefault();endAllStrokes()});memoCanvas.addEventListener('contextrestored',()=>{cssW=0;sizeMemo(true)});
+// アプリの切り替え・ページの非表示
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')endAllStrokes();else remeasureSoon()});
+addEventListener('pagehide',endAllStrokes);addEventListener('pageshow',remeasureSoon);addEventListener('blur',endAllStrokes);
+document.querySelector('.memoTools').onclick=e=>{if(e.target.dataset.c){penColor=e.target.dataset.c;penWidth=+e.target.dataset.w}};document.getElementById('undo').onclick=()=>{strokes.pop();redrawMemo()};document.getElementById('mclear').onclick=()=>{strokes=[];endAllStrokes();redrawMemo()};
+document.getElementById('mt').onclick=()=>{const w=document.getElementById('memoWrap'),open=w.classList.contains('hide');endAllStrokes();w.classList.toggle('hide',!open);document.getElementById('mt').textContent=open?'✏️ メモを閉じる':'✏️ メモを開く';if(open)remeasureSoon()};
+addEventListener('resize',()=>{clearTimeout(resizeTimer);resizeTimer=setTimeout(()=>sizeMemo(false),150)},{passive:true});addEventListener('orientationchange',()=>{endAllStrokes();clearTimeout(resizeTimer);resizeTimer=setTimeout(()=>sizeMemo(true),300)});
+if('ResizeObserver' in window)new ResizeObserver(()=>{clearTimeout(resizeTimer);resizeTimer=setTimeout(()=>sizeMemo(false),150)}).observe(memoCanvas);
 
 console.assert(S.length===4&&S.every(x=>x.q.length===NQ));console.assert(S.every(x=>x.q.reduce((a,b)=>a+b.pt,0)===10));
 </script></body></html>
