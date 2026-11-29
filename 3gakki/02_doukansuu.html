@@ -77,6 +77,7 @@ fa:{keys:['sin','cos','tan','1/tan','⌫','clr','7','8','9','4','5','6','1','2',
  press(v,k){const FK={'sin':'s','cos':'c','tan':'t','1/tan':'r'};if(FK[k])return FK[k]+v.replace(/^[sctr]/,'');if(/^\d$/.test(k)){const d=v.replace(/^[sctr]/,'');if(d.length>=2)return v;if(d===''&&k==='0')return v;return v+k}return v},
  tex(v){if(v==='')return '';const f=/^[sctr]/.test(v)?v[0]:'',d=v.replace(/^[sctr]/,''),a=(d===''?SQ:d)+'^\\circ';return f==='s'?'\\sin '+a:f==='c'?'\\cos '+a:f==='t'?'\\tan '+a:f==='r'?'\\dfrac{1}{\\tan '+a+'}':SQ+'\\ '+a},
  ok(v){return /^[sctr]\d{1,2}$/.test(v)&&+v.slice(1)>0&&+v.slice(1)<90}},
+xs:{keys:['7','8','9','4','5','6','1','2','3','−','0',',','⌫','clr','next'],press(v,k){const last=v.split(',').pop();if(v.length>=20)return v;if(/^\d$/.test(k)){if(last==='0')return v.slice(0,-1)+k;if(last==='-0')return v.slice(0,-1)+k;return v+k}if(k==='−')return last===''?v+'-':v;if(k===',')return(last===''||last==='-')?v:v+',';return v},tex(v){return v===''?'':v.split(',').map(s=>s===''?SQ:s==='-'?'-'+SQ:s).join(',\\ ')},ok(v){return /^-?\d+(,-?\d+)*$/.test(v)}},
 // sgn：増減表の f'(x) の符号（＋・−・0）、arr：f(x) の矢印（↗・↘）
 sgn:{keys:['+','−','0','clr','next'],press(v,k){return k==='+'?'+':k==='−'?'-':k==='0'?'0':v},tex(v){return v===''?'':v},ok(v){return /^[+\-0]$/.test(v)}},
 arr:{keys:['↗','↘','clr','next'],press(v,k){return k==='↗'||k==='↘'?k:v},tex(v){return v==='↗'?'\\nearrow':v==='↘'?'\\searrow':''},ok(v){return v==='↗'||v==='↘'}},
@@ -97,6 +98,7 @@ function sqIssues(u){const r=[];
  if((u.br&&u.aw==='1')||(u.dr&&u.cw==='1'))r.push('$\\sqrt{\\ \\ }$ の前の 1 は書きません。');
  if(u.den&&u.cw==='1'&&!u.dr)r.push('分母の 1 は書きません。');
  if(u.den&&gcd(u.a,u.c)>1)r.push('約分しましょう。');
+ if(u.dr&&!u.br&&u.a%u.d===0&&u.a>0)r.push('分母の $\\sqrt{'+u.d+'}$ で約分できます（例：$\\dfrac{12}{\\sqrt{2}}=6\\sqrt{2}$）。');
  if(u.br&&u.dr&&gcd(u.b,u.d)>1)r.push('$\\sqrt{\\ \\ }$ の中どうしも約分できます。');
  if(/^0\d/.test(u.aw)||/^0\d/.test(u.cw))r.push('数の先頭に 0 は付けません。');
  return r}
@@ -112,6 +114,7 @@ function checkField(f,v){
   if(same(sq2(u),sq2(w)))return{ok:false,why:f.signWhy||'符号を確かめましょう。'};
   const a=(f.alt||[]).find(x=>same(sq2(u),x.v)&&sgnOf(u)===(x.s===undefined?1:x.s)*(u.a===0?0:1));if(a)return{ok:false,why:a.m};return{ok:false,why:typeof f.why==='function'?f.why(u):(f.why||'')}}
  if(f.type==='dec'){const x=+v,ok=Math.abs(x-+f.ans)<1e-9;return{ok,why:ok?'':(typeof f.why==='function'?f.why(x,v):(f.why||''))}}
+ if(f.type==='xs'){const a=v.split(',').map(Number),b=f.ans.split(',').map(Number),sa=[...a].sort((x,y)=>x-y).join(),sb=[...b].sort((x,y)=>x-y).join(),ok=sa===sb;return{ok,why:ok?'':(typeof f.why==='function'?f.why(a,b):(f.why||''))}}
  if(f.type==='sgn'||f.type==='arr'){const ok=v===f.ans;return{ok,why:ok?'':(f.why||'')}}
  if(f.type==='fa'){const ok=v===f.ans;return{ok,why:ok?'':(typeof f.why==='function'?f.why(v):(f.why||''))}}
  if(f.type==='fac'){const w=facCheck(v,f.N);return{ok:!w,why:w}}
@@ -136,7 +139,7 @@ function renderEntry(res){const q=qs[qi],num=q.kind==="num",box=$("#fields");
  else{box.className="fields"+(locked?" readonly":"");box.style.setProperty("--nf",q.cols||q.fields.length);box.innerHTML=q.fields.map((f,i)=>fieldBtn(q,i,res)).join("")}
  const pv=$("#preview");if(q.preview){pv.className="preview";pv.innerHTML=KX(previewTeX(q))}else pv.className="preview hidden";
  if(!locked)buildInputKeys()}
-const KL={"+":"<span style='font-size:1.4rem'>＋</span>","0":"0","↗":"<span style='font-size:1.6rem'>↗</span>","↘":"<span style='font-size:1.6rem'>↘</span>","sin":"sin","cos":"cos","tan":"tan","1/tan":"<span class='fracKey' style='font-size:1rem'>1/tan</span>",".":"<span class='dotKey'>.</span><span class='keySub'>小数点</span>","⌫":"1字削除","clr":"この欄を消す","next":"次の欄へ →","√":"√<span class='keySub'>ルート</span>","/":"<span class='fracKey'>／</span><span class='keySub'>分数</span>","^":"<span><i>a</i><sup>□</sup></span><span class='keySub'>累乗</span>","・":"<span>・</span><span class='keySub'>かける</span>","−":"<span>−</span><span class='keySub'>マイナス</span>"};
+const KL={",":"<span style='font-size:1.4rem'>,</span><span class='keySub'>区切り</span>","+":"<span style='font-size:1.4rem'>＋</span>","0":"0","↗":"<span style='font-size:1.6rem'>↗</span>","↘":"<span style='font-size:1.6rem'>↘</span>","sin":"sin","cos":"cos","tan":"tan","1/tan":"<span class='fracKey' style='font-size:1rem'>1/tan</span>",".":"<span class='dotKey'>.</span><span class='keySub'>小数点</span>","⌫":"1字削除","clr":"この欄を消す","next":"次の欄へ →","√":"√<span class='keySub'>ルート</span>","/":"<span class='fracKey'>／</span><span class='keySub'>分数</span>","^":"<span><i>a</i><sup>□</sup></span><span class='keySub'>累乗</span>","・":"<span>・</span><span class='keySub'>かける</span>","−":"<span>−</span><span class='keySub'>マイナス</span>"};
 const KA={"⌫":"1字削除","clr":"この欄を消す","next":"次の欄へ","√":"ルート","/":"分数","^":"累乗","・":"かける","−":"マイナス"};
 function buildInputKeys(){const q=qs[qi],ks=T[q.fields[active].type].keys,wide=ks.length%3===2,full=ks.length%3===1;$("#inputKeys").innerHTML=ks.map(k=>"<button type='button' class='inputKey"+(["⌫","clr","next"].includes(k)?" action":"")+(k==="next"&&wide?" wide":"")+(["sin","cos","tan","1/tan"].includes(k)?" fnKey":"")+"' data-k='"+k+"' aria-label='"+(KA[k]||k)+"'"+(k==="next"&&full?" style='grid-column:1/-1'":"")+">"+(KL[k]||k)+"</button>").join("")}
 function showQ(){const q=qs[qi],isNum=q.kind==="num";locked=false;vals=isNum?q.fields.map(()=>""):[""];active=0;order=isNum?[]:(q.fixed?[...q.options]:shuffle(q.options));$("#qnum").textContent=(qi+1)+" / "+qs.length+"　"+q.label+"（"+q.points+"点）";$("#scoreNow").textContent=score+" / "+totalPts()+"点";$("#qbar").style.width=(qi/qs.length*100)+"%";$("#question").innerHTML="<div class='lead'>"+tx(q.lead)+"</div>"+(q.fig||"")+(q.sub?"<p class='sub'>"+tx(q.sub)+"</p>":"")+(q.memo?"<p class='memoHint'>"+tx("メモの使い方："+q.memo)+"</p>":"");$("#fb").className="feedback hidden";$("#entryPane").classList.toggle("keys-hidden",!keysVisible);$("#keyToggle").textContent=keysVisible?"入力ボタンを隠す":"入力ボタンを表示";$("#inputKeys").classList.toggle("hidden",!isNum);$("#keyToggle").classList.toggle("hidden",!isNum);$("#clearInputBtn").classList.toggle("hidden",!isNum);$("#ansBtn").classList.remove("hidden");$("#nextQBtn").classList.add("hidden");setMsg("");renderEntry();resetMemo();scrollTo({top:0,behavior:"smooth"})}
@@ -165,8 +168,8 @@ function answer(){if(locked)return;const q=qs[qi];
 function nextQ(){qi++;if(qi>=qs.length)finish();else showQ()}
 function grade(r){return r>=80?"S":r>=60?"A":r>=30?"B":"C"}
 function code(){return META.code+"-"+((score+1)*137+attempt*29+D.sets.indexOf(activeSet)*17)}
-function totalPts(){return qs.reduce((t,q)=>t+q.points,0)}
-function finish(){$("#quiz").classList.add("hidden");$("#result").classList.remove("hidden");const now=new Date(),TOT=totalPts(),rate=Math.round(score/TOT*100);$("#big").textContent=score+" / "+TOT+" 点";$("#rn").textContent=st.name;$("#rcn").textContent=st.cls+"　"+st.no+"番";$("#rr").textContent=rate+"%";const g=grade(rate);$("#rg").textContent=g;$("#sGuide").textContent=g==="S"?"S評価です。この単元の授業プリントは提出免除の対象です。":"S評価は得点率80％以上です。もう一度挑戦できます。";$("#ra").textContent=attempt+" 回目";$("#rt").textContent=now.toLocaleString("ja-JP");$("#setView").textContent=SET;$("#rcode").textContent=code();$("#review").innerHTML=hist.map(h=>"<p><b>"+h.label+"</b> "+h.mark+"（"+h.earned+" / "+h.q.points+"点）<br>あなたの答え："+ansText(h.q,h.y)+"<br>正解："+ansText(h.q,h.q.kind==="choice"?h.q.ans:h.q.fields.map(x=>x.ans))+"</p>").join("");window.scrollTo({top:$("#result").offsetTop-10,behavior:"smooth"})}
+function totalPts(){return META.legacyRate?10:qs.reduce((t,q)=>t+q.points,0)}
+function finish(){$("#quiz").classList.add("hidden");$("#result").classList.remove("hidden");const now=new Date(),TOT=totalPts(),rate=META.legacyRate?score*10:Math.round(score/TOT*100);$("#big").textContent=score+" / "+TOT+" 点";$("#rn").textContent=st.name;$("#rcn").textContent=st.cls+"　"+st.no+"番";$("#rr").textContent=rate+"%";const g=grade(rate);$("#rg").textContent=g;$("#sGuide").textContent=g==="S"?"S評価です。この単元の授業プリントは提出免除の対象です。":"S評価は得点率80％以上です。もう一度挑戦できます。";$("#ra").textContent=attempt+" 回目";$("#rt").textContent=now.toLocaleString("ja-JP");$("#setView").textContent=SET;$("#rcode").textContent=code();$("#review").innerHTML=hist.map(h=>"<p><b>"+h.label+"</b> "+h.mark+"（"+h.earned+" / "+h.q.points+"点）<br>あなたの答え："+ansText(h.q,h.y)+"<br>正解："+ansText(h.q,h.q.kind==="choice"?h.q.ans:h.q.fields.map(x=>x.ans))+"</p>").join("");window.scrollTo({top:$("#result").offsetTop-10,behavior:"smooth"})}
 $("#startBtn").addEventListener("click",start);$("#showBtn").addEventListener("click",revealR);$("#nextRBtn").addEventListener("click",nextR);$("#quizBtn").addEventListener("click",startQ);$("#ansBtn").addEventListener("click",answer);$("#nextQBtn").addEventListener("click",nextQ);$("#retryBtn").addEventListener("click",()=>{$("#result").classList.add("hidden");$("#quizIntro").classList.remove("hidden")});
 $("#inputKeys").addEventListener("click",e=>{const b=e.target.closest("[data-k]");if(b)pressKey(b.dataset.k)});$("#fields").addEventListener("click",e=>{const b=e.target.closest("[data-f]");if(!b||locked)return;active=Number(b.dataset.f);setMsg("");renderEntry()});$("#choiceBox").addEventListener("click",e=>{const b=e.target.closest("[data-c]");if(!b||locked)return;vals[0]=b.dataset.c;setMsg("");renderEntry()});$("#clearInputBtn").onclick=()=>{if(locked)return;vals=vals.map(()=>"");active=0;setMsg("");renderEntry()};$("#keyToggle").onclick=()=>{keysVisible=!keysVisible;$("#entryPane").classList.toggle("keys-hidden",!keysVisible);$("#keyToggle").textContent=keysVisible?"入力ボタンを隠す":"入力ボタンを表示"};
 document.querySelectorAll("[data-tex]").forEach(el=>{el.innerHTML=KX(el.dataset.tex)});
@@ -209,6 +212,22 @@ function zgStatic(cs,sg,ar,names,marks){names=names||["x","f'(x)","f(x)"];const 
 // 符号と矢印を、f′ の係数から決める（f′ の根 cs の左右で調べる）
 function zgSigns(dc,cs){const f=polyF(dc),pts=[cs[0]-1,...cs.slice(0,-1).map((c,i)=>(c+cs[i+1])/2),cs[cs.length-1]+1],sg=[];pts.forEach((p,i)=>{sg.push(f(p)>0?"+":"-");if(i<cs.length)sg.push("0")});return sg}
 function zgArrows(c,cs,sg){const f=polyF(c),ar=[];sg.forEach((s,i)=>{ar.push(i%2?String(f(cs[(i-1)/2])):(s==="+"?"↗":"↘"))});return ar}
+// ---- 区間の端のある増減表（lo, hi は端の x。null なら端なし） ----
+// 列：端 {x 固定, f′ 空欄, f 値}・区間 {x ……, f′ 符号, f 矢印}・極 {x 値, f′ 0, f 値}
+function zgCols(c,lo,hi){const f=polyF(c),d=polyF(deriv(c)),cs=[];for(let x=-20;x<=20;x++)if(d(x)===0&&(lo===null||x>lo)&&(hi===null||x<hi))cs.push(x);
+ const cols=[],sgAt=x=>d(x)>0?"+":"-",mid=(p,q)=>(p===null?q-1:q===null?p+1:(p+q)/2);
+ if(lo!==null)cols.push({k:"end",x:lo,s:"",f:String(f(lo))});
+ const pts=[lo,...cs,hi];for(let i=0;i<pts.length-1;i++){const m=mid(pts[i],pts[i+1]);cols.push({k:"int",x:"……",s:sgAt(m),f:sgAt(m)==="+"?"↗":"↘"});if(i<cs.length)cols.push({k:"crit",x:cs[i],s:"0",f:String(f(cs[i]))})}
+ if(hi!==null)cols.push({k:"end",x:hi,s:"",f:String(f(hi))});return{cols,cs,f}}
+function zgInputCols(cols,names){names=names||["x","f'(x)","f(x)"];const F=[],ix={x:[],s:[],f:[]};
+ cols.forEach((c,i)=>{if(c.k==="crit"){ix.x[i]=F.length;F.push({lab:"",name:"x の欄",type:"int",ans:String(c.x),why:"$f'(x)=0$ となる $x$ の値を入れます。"})}});
+ cols.forEach((c,i)=>{if(c.k!=="end"){ix.s[i]=F.length;F.push({lab:"",name:names[1]+" の欄",type:"sgn",ans:c.s,why:c.k==="crit"?"$f'(x)=0$ となる $x$ では，$f'(x)$ は 0 です。":"その区間で $f'(x)$ の符号を確かめましょう（$f'(x)$ を因数分解して考えます）。"})}});
+ cols.forEach((c,i)=>{ix.f[i]=F.length;F.push(c.k==="int"?{lab:"",name:names[2]+" の欄",type:"arr",ans:c.f,why:"$f'(x)>0$ なら ↗，$f'(x)<0$ なら ↘ です。"}:{lab:"",name:names[2]+" の欄",type:"int",ans:c.f,why:c.k==="end"?"区間の端の値 $f("+c.x+")$ も計算します。":"$f("+c.x+")$ の値を計算しましょう。"})});
+ const td=(i,row)=>{const c=cols[i];if(row==="x")return c.k==="crit"?null:"<td class='fix'>"+(c.k==="end"?KX(String(c.x)):"……")+"</td>";if(row==="s")return c.k==="end"?"<td class='fix'></td>":null;return null};
+ const table=fb=>"<table class='zg'>"+["x","s","f"].map((r,ri)=>"<tr><th>"+KX(names[ri])+"</th>"+cols.map((c,i)=>td(i,r)||"<td>"+fb(ix[r][i])+"</td>").join("")+"</tr>").join("")+"</table>";
+ return{fields:F,table}}
+function zgStaticCols(cols,names,marks){names=names||["x","f'(x)","f(x)"];const A=v=>v==="↗"?"\\nearrow":v==="↘"?"\\searrow":v;
+ return "<table class='zg st'><tr><th>"+KX(names[0])+"</th>"+cols.map(c=>"<td>"+(c.k==="int"?"……":KX(String(c.x)))+"</td>").join("")+"</tr><tr><th>"+KX(names[1])+"</th>"+cols.map(c=>"<td>"+(c.s?KX(c.s):"")+"</td>").join("")+"</tr><tr><th>"+KX(names[2])+"</th>"+cols.map(c=>"<td>"+(c.k==="crit"&&marks&&marks[c.x]?marks[c.x]+"<br>":"")+KX(A(c.f))+"</td>").join("")+"</tr></table>"}
 
 // ===== 数学II 3学期02 導関数，微分法の公式（確認テスト2） =====
 const META={set:"M2-3-02-DERIV",code:"E3-02"};
@@ -235,7 +254,7 @@ function buildQs(s){const a=s.q1,[p,q]=s.q2,[m,n]=s.q2b,c3=s.q3.c,t3=s.q3.t,d3=d
  const c4=s.q4.c,t4=s.q4.t,n4=c4.length-1,d4=c4.slice(0,-1).map(([pp,qq],i)=>red(pp*(n4-i),qq)),v4n=d4.reduce((acc,[pp,qq],i)=>{const e=n4-1-i;return acc+pp/qq*Math.pow(t4,e)},0);
  const v4=Math.round(v4n);
  const q1a={kind:"num",label:"第1問 (1)",name:"定義",points:1,score:"all",lead:"関数 $f(x)="+(a===1?"":a)+"x^2$ の導関数を，定義にしたがって求める。次の □ に入る整数を答えよ。",memo:MEMO_OP,
-  fields:[{lab:"$x$ の係数",name:"x の係数",type:"int",ans:String(2*a)},{lab:"$h$ の係数",name:"h の係数",type:"int",ans:String(a)}],cols:2,
+  fields:[{lab:"左の □（$x$ の前）",name:"左の □",type:"int",ans:String(2*a)},{lab:"右の □（$h$ の前）",name:"右の □",type:"int",ans:String(a)}],cols:2,
   preview:t=>"f'(x)=\\lim_{h\\to0}\\dfrac{"+a+"(x+h)^2-"+a+"x^2}{h}=\\lim_{h\\to0}("+tpl("#0x+#1h",t)+")",
   explain:"$f'(x)=\\displaystyle\\lim_{h\\to0}\\dfrac{f(x+h)-f(x)}{h}=\\lim_{h\\to0}\\dfrac{"+a+"(x+h)^2-"+a+"x^2}{h}$<div class='eqLine'>$=\\displaystyle\\lim_{h\\to0}\\dfrac{"+2*a+"xh+"+a+"h^2}{h}=\\lim_{h\\to0}("+2*a+"x+"+a+"h)$</div>"};
  const q1b={kind:"num",label:"第1問 (2)",name:"導関数",points:1,score:"each",lead:"関数 $f(x)="+(a===1?"":a)+"x^2$ の導関数を求めよ。<br>（前の問題より　$f'(x)=\\displaystyle\\lim_{h\\to0}("+2*a+"x+"+a+"h)$）",memo:MEMO_OP,
